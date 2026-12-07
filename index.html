@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shed Gym Command Center</title>
+  <style>
+    :root {
+      --bg: #080a0f;
+      --card: #111620;
+      --border: rgba(0, 240, 255, 0.25);
+      --cyan: #00f0ff;
+      --orange: #ff5500;
+      --green: #39ff14;
+      --text: #f0f6fc;
+      --muted: #8b949e;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(rgba(0, 240, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 240, 255, 0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      color: var(--text);
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      height: 100vh;
+      padding: 20px;
+      display: grid;
+      grid-template-rows: auto auto 1fr;
+      gap: 18px;
+      overflow: hidden;
+    }
+
+    /* TOP ROW: GIANT CLOCK + STREAK */
+    .top-bar {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--cyan);
+      border-radius: 12px;
+      padding: 18px 24px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+    }
+
+    .card-label {
+      font-size: 0.85rem;
+      font-weight: 800;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* CLOCK WITH SECONDS */
+    .clock-display {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    #clock-main {
+      font-size: 5.2rem;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: 2px;
+      color: #fff;
+      text-shadow: 0 0 24px rgba(0, 240, 255, 0.4);
+    }
+
+    #clock-sec {
+      font-size: 2.6rem;
+      font-weight: 800;
+      color: var(--orange);
+      font-variant-numeric: tabular-nums;
+    }
+
+    #clock-date {
+      margin-top: 6px;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    /* DAYS OF THE WEEK TRACKER */
+    .week-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .day-pill {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 14px 6px;
+      text-align: center;
+      transition: all 0.2s ease;
+    }
+
+    .day-pill .day-name {
+      font-size: 0.9rem;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: var(--muted);
+    }
+
+    .day-pill .day-status {
+      margin-top: 8px;
+      font-size: 1.4rem;
+      font-weight: 900;
+      color: #30363d;
+    }
+
+    .day-pill.active {
+      background: rgba(57, 255, 20, 0.12);
+      border-color: var(--green);
+      box-shadow: 0 0 15px rgba(57, 255, 20, 0.2);
+    }
+
+    .day-pill.active .day-name { color: #fff; }
+    .day-pill.active .day-status { color: var(--green); }
+
+    .day-pill.today {
+      outline: 2px solid var(--cyan);
+    }
+
+    /* PR & HEAVIEST LIFTS SCOREBOARD */
+    .pr-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      height: 100%;
+    }
+
+    .pr-card {
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .pr-title {
+      font-size: 1rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: var(--muted);
+    }
+
+    .pr-weight {
+      font-size: 3.1rem;
+      font-weight: 900;
+      color: #fff;
+      margin: 6px 0;
+    }
+
+    .pr-weight span {
+      font-size: 1.2rem;
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .pr-meta {
+      font-size: 0.9rem;
+      color: var(--orange);
+      font-weight: 700;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 99px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--cyan), var(--green));
+      border-radius: 99px;
+    }
+
+    /* CSV UPLOAD / SYNC BAR */
+    .sync-btn {
+      background: rgba(0, 240, 255, 0.12);
+      border: 1px solid var(--cyan);
+      color: var(--cyan);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      cursor: pointer;
+      text-transform: uppercase;
+    }
+
+    .sync-btn:hover { background: var(--cyan); color: #000; }
+    #csv-input { display: none; }
+  </style>
+</head>
+<body>
+
+  <!-- TOP ROW: CLOCK & WEEKLY STREAK -->
+  <div class="top-bar">
+    <div class="card">
+      <div class="card-label">
+        <span>Shed Time</span>
+        <span id="workout-count" style="color: var(--orange);">0 Sessions This Week</span>
+      </div>
+      <div class="clock-display">
+        <div id="clock-main">00:00</div>
+        <div id="clock-sec">00</div>
+      </div>
+      <div id="clock-date">LOADING DATE...</div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">
+        <span>Weekly Consistency (Hevy Sync)</span>
+        <button class="sync-btn" onclick="document.getElementById('csv-input').click()">Import Hevy CSV</button>
+        <input type="file" id="csv-input" accept=".csv" />
+      </div>
+      <div class="week-grid" id="week-grid"></div>
+    </div>
+  </div>
+
+  <!-- MAIN SCOREBOARD: ALL-TIME PRS & HEAVIEST LIFTS -->
+  <div class="card" style="display: flex; flex-direction: column;">
+    <div class="card-label">
+      <span>All-Time PRs & Heaviest Lifts</span>
+      <span id="last-sync" style="color: var(--muted); font-size: 0.75rem;">Default Targets Loaded</span>
+    </div>
+    <div class="pr-grid" id="pr-grid"></div>
+  </div>
+
+  <script>
+    // 1. LIVE CLOCK DOWN TO SECONDS
+    function updateClock() {
+      const now = new Date();
+      let hours = now.getHours();
+      const ampm = hours >= 12 ? 'PM' : 'AM';
+      hours = hours % 12 || 12;
+      const mins = String(now.getMinutes()).padStart(2, '0');
+      const secs = String(now.getSeconds()).padStart(2, '0');
+
+      document.getElementById('clock-main').textContent = `${hours}:${mins}`;
+      document.getElementById('clock-sec').textContent = `${secs} ${ampm}`;
+
+      const options = { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' };
+      document.getElementById('clock-date').textContent = now.toLocaleDateString('en-US', options);
+    }
+    setInterval(updateClock, 250);
+    updateClock();
+
+    // 2. DEFAULT DATA (Overwritten automatically when you import Hevy CSV)
+    const defaultData = {
+      completedDays: [1, 2, 4, 5], // Mon, Tue, Thu, Fri (0=Sun, 1=Mon...6=Sat)
+      prs: [
+        { name: 'Bench Press (Barbell)', weight: 205, reps: 3, goal: 225 },
+        { name: 'Incline Bench Press', weight: 175, reps: 5, goal: 185 },
+        { name: 'Squat (Barbell)', weight: 265, reps: 5, goal: 315 },
+        { name: 'Deadlift (Barbell)', weight: 315, reps: 3, goal: 365 },
+        { name: 'Bent Over Row', weight: 165, reps: 8, goal: 185 },
+        { name: 'Pull Up (Weighted)', weight: 35, reps: 6, goal: 45 }
+      ],
+      lastSync: 'Sample Data — Click "Import Hevy CSV" to Sync'
+    };
+
+    let gymData = JSON.parse(localStorage.getItem('shedGymData')) || defaultData;
+
+    // 3. RENDER DAYS OF WEEK
+    function renderWeek() {
+      const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+      const todayIdx = new Date().getDay();
+      const grid = document.getElementById('week-grid');
+      grid.innerHTML = '';
+
+      days.forEach((day, idx) => {
+        const done = gymData.completedDays.includes(idx);
+        const isToday = idx === todayIdx;
+        const pill = document.createElement('div');
+        pill.className = `day-pill ${done ? 'active' : ''} ${isToday ? 'today' : ''}`;
+        pill.innerHTML = `
+          <div class="day-name">${day}</div>
+          <div class="day-status">${done ? '✓' : '—'}</div>
+        `;
+        // Allow tapping a day on screen to toggle manually if desired
+        pill.onclick = () => {
+          if (gymData.completedDays.includes(idx)) {
+            gymData.completedDays = gymData.completedDays.filter(d => d !== idx);
+          } else {
+            gymData.completedDays.push(idx);
+          }
+          saveAndRender();
+        };
+        grid.appendChild(pill);
+      });
+
+      document.getElementById('workout-count').textContent =
+        `${gymData.completedDays.length} Sessions This Week`;
+    }
+
+    // 4. RENDER PR CARDS
+    function renderPRs() {
+      const grid = document.getElementById('pr-grid');
+      grid.innerHTML = '';
+      document.getElementById('last-sync').textContent = gymData.lastSync;
+
+      gymData.prs.forEach(lift => {
+        const pct = Math.min(100, Math.round((lift.weight / lift.goal) * 100));
+        const card = document.createElement('div');
+        card.className = 'pr-card';
+        card.innerHTML = `
+          <div class="pr-title">${lift.name}</div>
+          <div class="pr-weight">${lift.weight} <span>LBS × ${lift.reps}</span></div>
+          <div>
+            <div class="pr-meta">GOAL: ${lift.goal} LBS (${pct}%)</div>
+            <div class="progress-bar">
+              <div class="progress-fill" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function saveAndRender() {
+      localStorage.setItem('shedGymData', JSON.stringify(gymData));
+      renderWeek();
+      renderPRs();
+    }
+
+    // 5. PARSE HEVY CSV EXPORT AUTOMATICALLY
+    document.getElementById('csv-input').addEventListener('change', function (e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (event) {
+        const lines = event.target.result.split('\n');
+        const headers = lines[0].split(',').map(h => h.replace(/"/g, '').trim().toLowerCase());
+
+        const titleIdx = headers.indexOf('exercise_title');
+        const weightIdx = headers.indexOf('weight_lbs');
+        const repsIdx = headers.indexOf('reps');
+        const dateIdx = headers.indexOf('start_time');
+
+        const maxLifts = {};
+        const thisWeekDays = new Set();
+
+        // Find start of current week (Sunday)
+        const now = new Date();
+        const startOfWeek = new Date(now);
+        startOfWeek.setDate(now.getDate() - now.getDay());
+        startOfWeek.setHours(0, 0, 0, 0);
+
+        for (let i = 1; i < lines.length; i++) {
+          if (!lines[i].trim()) continue;
+          const cols = lines[i].match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g) || [];
+          const clean = cols.map(c => c.replace(/"/g, '').trim());
+
+          const exercise = clean[titleIdx];
+          const weight = parseFloat(clean[weightIdx]) || 0;
+          const reps = parseInt(clean[repsIdx]) || 0;
+          const dateStr = clean[dateIdx];
+
+          if (dateStr) {
+            const d = new Date(dateStr);
+            if (!isNaN(d) && d >= startOfWeek) {
+              thisWeekDays.add(d.getDay());
+            }
+          }
+
+          if (exercise && weight > 0) {
+            if (!maxLifts[exercise] || weight > maxLifts[exercise].weight) {
+              maxLifts[exercise] = {
+                name: exercise,
+                weight: weight,
+                reps: reps,
+                goal: Math.ceil((weight + 10) / 5) * 5
+              };
+            }
+          }
+        }
+
+        const top6 = Object.values(maxLifts)
+          .sort((a, b) => b.weight - a.weight)
+          .slice(0, 6);
+
+        if (top6.length > 0) gymData.prs = top6;
+        gymData.completedDays = Array.from(thisWeekDays);
+        gymData.lastSync = `Synced from Hevy CSV on ${new Date().toLocaleDateString()}`;
+        saveAndRender();
+      };
+      reader.readAsText(file);
+    });
+
+    saveAndRender();
+  </script>
+</body>
+</html>
