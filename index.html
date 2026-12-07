@@ -347,39 +347,58 @@
       renderPRs();
     }
 
-    // 5. PARSE HEVY CSV EXPORT AUTOMATICALLY
+   // 5. PARSE HEVY CSV EXPORT ACCURATELY
+    function parseCSVLine(line) {
+      const result = [];
+      let current = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          inQuotes = !inQuotes;
+        } else if (ch === ',' && !inQuotes) {
+          result.push(current.trim());
+          current = '';
+        } else {
+          current += ch;
+        }
+      }
+      result.push(current.trim());
+      return result;
+    }
+
     document.getElementById('csv-input').addEventListener('change', function (e) {
       const file = e.target.files[0];
       if (!file) return;
 
       const reader = new FileReader();
       reader.onload = function (event) {
-        const lines = event.target.result.split('\n');
-        const headers = lines[0].split(',').map(h => h.replace(/"/g, '').trim().toLowerCase());
+        const rawLines = event.target.result.split(/\r?\n/).filter(l => l.trim());
+        if (rawLines.length < 2) return;
 
+        const headers = parseCSVLine(rawLines[0]).map(h => h.replace(/^"|"$/g, '').trim().toLowerCase());
         const titleIdx = headers.indexOf('exercise_title');
         const weightIdx = headers.indexOf('weight_lbs');
         const repsIdx = headers.indexOf('reps');
         const dateIdx = headers.indexOf('start_time');
 
+        const skipKeywords = ['walk', 'hike', 'run', 'treadmill', 'bike', 'cycling', 'row', 'elliptical', 'stair', 'dead hang', 'plank', 'stretch', 'yoga'];
         const maxLifts = {};
         const thisWeekDays = new Set();
 
-        // Find start of current week (Sunday)
         const now = new Date();
         const startOfWeek = new Date(now);
         startOfWeek.setDate(now.getDate() - now.getDay());
         startOfWeek.setHours(0, 0, 0, 0);
 
-        for (let i = 1; i < lines.length; i++) {
-          if (!lines[i].trim()) continue;
-          const cols = lines[i].match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g) || [];
-          const clean = cols.map(c => c.replace(/"/g, '').trim());
+        for (let i = 1; i < rawLines.length; i++) {
+          const cols = parseCSVLine(rawLines[i]).map(c => c.replace(/^"|"$/g, '').trim());
+          const exercise = cols[titleIdx] || '';
+          const weight = parseFloat(cols[weightIdx]) || 0;
+          const reps = parseInt(cols[repsIdx], 10) || 0;
+          const dateStr = cols[dateIdx] || '';
 
-          const exercise = clean[titleIdx];
-          const weight = parseFloat(clean[weightIdx]) || 0;
-          const reps = parseInt(clean[repsIdx]) || 0;
-          const dateStr = clean[dateIdx];
+          if (!exercise) continue;
 
           if (dateStr) {
             const d = new Date(dateStr);
@@ -388,8 +407,11 @@
             }
           }
 
-          if (exercise && weight > 0) {
-            if (!maxLifts[exercise] || weight > maxLifts[exercise].weight) {
+          const lowerName = exercise.toLowerCase();
+          const isExcluded = skipKeywords.some(k => lowerName.includes(k));
+
+          if (!isExcluded && weight > 0 && reps > 0) {
+            if (!maxLifts[exercise] || weight > maxLifts[exercise].weight || (weight === maxLifts[exercise].weight && reps > maxLifts[exercise].reps)) {
               maxLifts[exercise] = {
                 name: exercise,
                 weight: weight,
@@ -411,7 +433,6 @@
       };
       reader.readAsText(file);
     });
-
     saveAndRender();
   </script>
 </body>
