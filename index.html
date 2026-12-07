@@ -367,6 +367,20 @@
       return result;
     }
 
+    function findColIndex(headers, candidates) {
+      for (const cand of candidates) {
+        const exact = headers.indexOf(cand);
+        if (exact !== -1) return exact;
+      }
+      for (let i = 0; i < headers.length; i++) {
+        const h = headers[i].replace(/[^a-z0-9]/g, '');
+        if (candidates.some(c => h.includes(c.replace(/[^a-z0-9]/g, '')))) {
+          return i;
+        }
+      }
+      return -1;
+    }
+
     document.getElementById('csv-input').addEventListener('change', function (e) {
       const file = e.target.files[0];
       if (!file) return;
@@ -377,12 +391,17 @@
         if (rawLines.length < 2) return;
 
         const headers = parseCSVLine(rawLines[0]).map(h => h.replace(/^"|"$/g, '').trim().toLowerCase());
-        const titleIdx = headers.indexOf('exercise_title');
-        const weightIdx = headers.indexOf('weight_lbs');
-        const repsIdx = headers.indexOf('reps');
-        const dateIdx = headers.indexOf('start_time');
+        const titleIdx = findColIndex(headers, ['exercise_title', 'exercise title', 'exercise']);
+        const weightIdx = findColIndex(headers, ['weight_lbs', 'weight (lbs)', 'weight lbs', 'weight_kg', 'weight (kg)', 'weight']);
+        const repsIdx = findColIndex(headers, ['reps', 'rep']);
+        const dateIdx = findColIndex(headers, ['start_time', 'start time', 'date', 'workout_date']);
 
-        const skipKeywords = ['walk', 'hike', 'run', 'treadmill', 'bike', 'cycling', 'row', 'elliptical', 'stair', 'dead hang', 'plank', 'stretch', 'yoga'];
+        if (titleIdx === -1 || weightIdx === -1) {
+          alert('Could not find Exercise or Weight columns in CSV. Headers found: ' + headers.join(', '));
+          return;
+        }
+
+        const skipKeywords = ['walk', 'hike', 'run', 'treadmill', 'bike', 'cycling', 'row', 'elliptical', 'stair', 'dead hang', 'plank', 'stretch', 'yoga', 'cardio'];
         const maxLifts = {};
         const thisWeekDays = new Set();
 
@@ -395,8 +414,8 @@
           const cols = parseCSVLine(rawLines[i]).map(c => c.replace(/^"|"$/g, '').trim());
           const exercise = cols[titleIdx] || '';
           const weight = parseFloat(cols[weightIdx]) || 0;
-          const reps = parseInt(cols[repsIdx], 10) || 0;
-          const dateStr = cols[dateIdx] || '';
+          const reps = repsIdx !== -1 ? (parseInt(cols[repsIdx], 10) || 0) : 1;
+          const dateStr = dateIdx !== -1 ? (cols[dateIdx] || '') : '';
 
           if (!exercise) continue;
 
