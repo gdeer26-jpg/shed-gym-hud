@@ -816,6 +816,16 @@
         saveAndRender();
       } catch (_) {}
     }
+    async function loadRepoCsv() {
+  try {
+    const res = await fetch('./workout_data.csv', { cache: 'no-store' });
+    if (!res.ok) return;
+    const text = await res.text();
+    if (text && typeof handleCSVText === 'function') handleCSVText(text);
+  } catch (_) {}
+}
+loadRepoCsv();
+
 
     document.getElementById('import-btn').addEventListener('click', () => {
       document.getElementById('csv-input').click();
