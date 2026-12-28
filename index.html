@@ -851,7 +851,8 @@
 
     document.getElementById('reset-btn').addEventListener('click', () => {
       localStorage.removeItem(STORAGE_KEY);
-      gymData = structuredClone(defaultData);
+      gymData = JSON.parse(JSON.stringify(defaultData));
+
       saveAndRender();
     });
 
