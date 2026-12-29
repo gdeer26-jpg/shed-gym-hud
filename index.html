@@ -71,6 +71,7 @@
       flex-direction: column;
       align-items: flex-end;
       gap: 4px;
+      min-width 0;
     }
 
     .weather-badge {
@@ -80,6 +81,9 @@
       letter-spacing: 0.05em;
       line-height: 1.1;
       white-space: nowrap;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .clock-wrap {
