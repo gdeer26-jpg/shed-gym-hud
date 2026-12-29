@@ -873,7 +873,7 @@
         const temp = Math.round(data.current.temperature_2m);
         const el = document.getElementById('weather-badge');
         if (el && Number.isFinite(temp)) {
-          el.textContent = `${temp}°F AMHERST`;
+          el.textContent = `${temp}°F`;
         }
       } catch (_) {}
     }
