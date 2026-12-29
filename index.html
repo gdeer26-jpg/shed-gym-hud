@@ -856,13 +856,22 @@
     }
 
     async function loadRepoCsv() {
-      try {
-        const res = await fetch('./workout_data.csv', { cache: 'no-store' });
-        if (!res.ok) return;
-        const text = await res.text();
-        if (text && typeof handleCSVText === 'function') handleCSVText(text);
-      } catch (_) {}
-    }
+      const urls = [
+    `http://10.0.0.55:8765/workout_data.csv?t=${Date.now()}`,
+    './workout_data.csv',
+  ];
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) continue;
+      const text = await res.text();
+      if (text && typeof handleCSVText === 'function') {
+        handleCSVText(text);
+        return;
+      }
+    } catch (_) {}
+  }
+}
 
     async function updateAmherstWeather() {
       try {
