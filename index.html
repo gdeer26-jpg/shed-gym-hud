@@ -399,6 +399,7 @@
         <span>Weekly Consistency (Hevy Sync)</span>
         <div class="btn-row">
           <button class="btn-import" id="import-btn" type="button">Import Hevy CSV</button>
+          <button class="btn-ghost" id="sync-now-btn" type="button">Sync Now</button>
           <button class="btn-ghost" id="cycle-btn" type="button">Next Slide</button>
           <button class="btn-ghost" id="reset-btn" type="button">Reset</button>
           <input type="file" id="csv-input" accept=".csv,text/csv" />
@@ -464,7 +465,7 @@
     const STORAGE_KEY = 'shed_gym_hud_v5';
     const DAY_LABELS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
     const SLIDE_INTERVAL_MS = 22000;
-    const FEED_REFRESH_MS = 300000;
+    const FEED_REFRESH_MS = 60000;
     const WEATHER_REFRESH_MS = 900000;
 
     const MONTH_MAP = {
@@ -748,7 +749,7 @@
       return l.includes('bench') && !l.includes('incline') && !l.includes('decline') && !l.includes('close');
     }
 
-    function handleCSVText(csvText) {
+    function handleCSVText(csvText, sourceLabel = 'Local CSV') {
       const cleanedText = String(csvText || '').replace(/^\uFEFF/, '');
       const lines = cleanedText.split(/\r?\n/).filter(l => l.trim().length > 0);
       if (lines.length < 2) {
@@ -859,13 +860,13 @@
         gymData.benchGoal.lastSessionDate = formatShortDate(latestBench.dt);
       }
 
-      gymData.lastSync = `Synced ${liftingRowsCount} lifting sets on ${formatShortDate(now)}`;
+      gymData.lastSync = `${sourceLabel}: ${liftingRowsCount} sets (${formatShortDate(now)} ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`;
       saveAndRender();
     }
 
     async function pollOptionalFeed() {
       try {
-        const res = await fetch('./gym-feed.json', { cache: 'no-store' });
+        const res = await fetch(`./gym-feed.json?t=${Date.now()}`, { cache: 'no-store' });
         if (!res.ok) return;
         const feed = await res.json();
         if (feed.benchGoal) gymData.benchGoal = Object.assign({}, gymData.benchGoal, feed.benchGoal);
@@ -875,21 +876,39 @@
 
     async function loadRepoCsv() {
       const bust = Date.now();
-      const urls = [
-        `http://10.0.0.55:8765/workout_data.csv?t=${bust}`,
-        `./workout_data.csv?t=${bust}`
-      ];
+      const isHttpsPage = window.location.protocol === 'https:';
+      const urls = isHttpsPage
+        ? [`./workout_data.csv?t=${bust}`]
+        : [
+            `http://10.0.0.55:8765/workout_data.csv?t=${bust}`,
+            `./workout_data.csv?t=${bust}`
+          ];
+
+      let lastErr = '';
       for (const url of urls) {
         try {
           const res = await fetch(url, { cache: 'no-store' });
-          if (!res.ok) continue;
+          if (!res.ok) {
+            lastErr = `HTTP ${res.status}`;
+            continue;
+          }
           const text = await res.text();
-          if (text && typeof handleCSVText === 'function') {
-            handleCSVText(text);
+          if (text && text.includes(',')) {
+            const label = url.includes('10.0.0.55:8765') ? 'LAN 8765' : 'Repo CSV';
+            handleCSVText(text, label);
             return;
           }
-        } catch (_) {}
+        } catch (err) {
+          lastErr = err && err.message ? err.message : 'fetch blocked';
+        }
       }
+
+      if (isHttpsPage) {
+        gymData.lastSync = `HTTPS blocked LAN :8765 — using cached/Repo CSV (${lastErr || 'ok'})`;
+      } else {
+        gymData.lastSync = `CSV sync failed (${lastErr || 'unreachable'}) — keeping last sync`;
+      }
+      renderPRs();
     }
 
     async function updateAmherstWeather() {
@@ -914,9 +933,15 @@
       const file = e.target.files && e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = (ev) => handleCSVText(String(ev.target.result || ''));
+      reader.onload = (ev) => handleCSVText(String(ev.target.result || ''), 'Manual CSV');
       reader.readAsText(file);
       e.target.value = '';
+    });
+
+    document.getElementById('sync-now-btn').addEventListener('click', () => {
+      gymData.lastSync = 'Syncing CSV...';
+      renderPRs();
+      loadRepoCsv();
     });
 
     document.getElementById('cycle-btn').addEventListener('click', () => {
@@ -928,6 +953,7 @@
       localStorage.removeItem(STORAGE_KEY);
       gymData = cloneDefaults();
       saveAndRender();
+      loadRepoCsv();
     });
 
     updateClock();
